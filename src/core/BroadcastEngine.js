@@ -663,7 +663,10 @@ class BroadcastEngine {
                 || await client.guilds.fetch(saved.guildId);
             await guild.members.fetch();
 
-            const completed = new Set(saved.completedMemberIds || []);
+            const sentFromState = Object.entries(saved.memberState || {})
+                .filter(([, status]) => status === 'sent')
+                .map(([id]) => id);
+            const completed = new Set([...(saved.completedMemberIds || []), ...sentFromState]);
             const members = new Map();
             for (const id of saved.memberIds) {
                 if (completed.has(id)) continue;
