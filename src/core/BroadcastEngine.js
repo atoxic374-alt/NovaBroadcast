@@ -297,7 +297,6 @@ class BroadcastEngine {
                 .setDescription(message)
                 .setColor(color)
                 .setTimestamp();
-
             if (guild?.iconURL()) {
                 embed.setThumbnail(guild.iconURL({ dynamic: true, size: 512 }));
             }
@@ -596,8 +595,7 @@ class BroadcastEngine {
                 }
                 const reason = this._failureReason(e);
                 results.failureReasons[reason] = (results.failureReasons[reason] || 0) + 1;
-                logger.error(`${client.user.tag} ✗ ${member.id}: ${reason}`);
-            } finally {
+                logger.error(`${client.user.tag} ✗ ${member.id}: ${reason}`);            } finally {
                 results.processedCount++;
                 if (results.checkpoint) {
                     if (!results.failedMembers.includes(member.id)) {
@@ -656,6 +654,17 @@ class BroadcastEngine {
     async resumeCheckpoint() {
         const saved = checkpoint.load();
         if (!saved || !this.clients[0]) return false;
+
+        // A crash while a DM is in flight leaves delivery outcome unknown.
+        // Do not automatically resend those recipients: require an operator to
+        // reconcile the uncertain deliveries first to avoid accidental duplicates.
+        const uncertainIds = Object.entries(saved.memberState || {})
+            .filter(([, status]) => status === 'sending')
+            .map(([id]) => id);
+        if (uncertainIds.length) {
+            logger.warn(`Checkpoint resume paused: ${uncertainIds.length} member(s) have an uncertain delivery state. Reconcile before retrying.`);
+            return false;
+        }
 
         try {
             const client = this.clients[0];
